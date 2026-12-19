@@ -5,3 +5,5 @@
 0002-asphalt-slice0-hook-providers.patch
 # 0003: 4 KiB kernel stack alignment + unixnu_kernel_stack_shift export (XnuPrelink 26C5035r AMFI checks).
 0003-kernel-stack-shift-4k.patch
+# 0004: bsd_init hook that starts the device source storage (XNU_ASPHALT_SOURCE_STORAGE=1, native-source-storage=1).
+0004-asphalt-source-storage-hook.patch

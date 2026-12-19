@@ -24,7 +24,9 @@ SYSTEM_PATH=$PATH
 # tools) and name the GNU host tools explicitly; edk2's header.makefile only sets LD/AR/AS itself when CC is
 # make's default, so an exported CC must come with them.
 KERNEL_PATH=/opt/unixnu-linux/CommandLineTools/usr/bin:/opt/unixnu-linux/bin:$SYSTEM_PATH
-export CC=/usr/bin/gcc CXX=/usr/bin/g++ LD=/usr/bin/ld AR=/usr/bin/ar AS=/usr/bin/as
+# ... but the kernel step must not inherit a CC: XNU's makefiles take $(CC) from the environment, and the
+# Darwin cross compiler is reached through the xcrun/clang wrappers the framework puts first in PATH.
+GNU_HOST_TOOLS=(CC=/usr/bin/gcc CXX=/usr/bin/g++ LD=/usr/bin/ld AR=/usr/bin/ar AS=/usr/bin/as)
 
 # Header patches (device patches touching headers) need installhdrs to run again: its stamp only follows
 # board_config.h. And the Linux kernel step needs the profile-derived Darwin target (see the script).
@@ -38,10 +40,10 @@ stage() {
       [ -f "$OUT/.config" ] || python3 ./unixnu defconfig asphalt_macos_defconfig -D "$SRC/UniXNU-asphalt" --os macos-27
       python3 ./unixnu build kernel -j "${JOBS:-64}" --os macos-27 ;;
     firmware)
-      export PATH=$SYSTEM_PATH
+      export PATH=$SYSTEM_PATH "${GNU_HOST_TOOLS[@]}"
       python3 ./unixnu build firmware --os macos-27 -D "$SRC/UniXNU-asphalt" --uefi "$UEFI" ;;
     package)
-      export PATH=$SYSTEM_PATH
+      export PATH=$SYSTEM_PATH "${GNU_HOST_TOOLS[@]}"
       python3 ./unixnu package --os macos-27 -D "$SRC/UniXNU-asphalt" ;;
   esac
 }

@@ -1,7 +1,7 @@
 diff --git a/osfmk/kern/startup.c b/osfmk/kern/startup.c
 --- a/osfmk/kern/startup.c
 +++ b/osfmk/kern/startup.c
-@@ -1147,3 +1147,52 @@
+@@ -1147,3 +1147,53 @@
  
  	bsd_scale_setup(scale);
  }
@@ -9,18 +9,19 @@ diff --git a/osfmk/kern/startup.c b/osfmk/kern/startup.c
 +
 +/*
 + * asphalt (SM8475) slice 0: the symbols the arch/os patch series expect a board to provide.
-+ * The sleep hook is optional (NULL = the platform has none yet); the owner-root values fail
-+ * closed - no accepted root, no mount device - until the source-storage archive supplies the
-+ * real ones; native_exit_trace is what kern_exit()'s weak import looks for. Same shape as
-+ * iceland's board patch and tb322fc's BootWatchdogPolicy.
++ * All weak: the source-storage archive (package/AsphaltSourceStorage, BootWatchdogPolicy.c)
++ * supplies the real forms once it is linked; without it (slice 0) these stand in - the sleep
++ * hook is optional (NULL = the platform has none yet), the owner-root values fail closed (no
++ * accepted root, no mount device), and native_exit_trace is what kern_exit()'s weak import
++ * looks for. Same shape as iceland's board patch and tb322fc's BootWatchdogPolicy.
 + */
-+void (*arm64_platform_sleep_hook)(boolean_t boot_cpu) = NULL;
++__attribute__((weak)) void (*arm64_platform_sleep_hook)(boolean_t boot_cpu) = NULL;
 +#if !defined(XNU_OWNER_ROOT_AUDIT) || !XNU_OWNER_ROOT_AUDIT
 +__attribute__((weak)) volatile int native_owner_root_accepted = 0;
 +__attribute__((weak)) volatile dev_t native_owner_root_mount_device = -1;
 +#endif
 +
-+void
++__attribute__((weak)) void
 +native_exit_trace(int pid, const char *name, int status)
 +{
 +	kprintf("[asphalt] exit pid=%d name=%s status=%d\n", pid, name ? name : "?", status);

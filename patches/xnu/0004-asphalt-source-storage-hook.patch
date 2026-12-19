@@ -1,0 +1,16 @@
+diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -794,6 +794,12 @@
+ 	/* Initialize the file systems. */
+ 	bsd_init_kprintf("calling vfsinit\n");
+ 	vfsinit();
++#if defined(XNU_ASPHALT_SOURCE_STORAGE) && XNU_ASPHALT_SOURCE_STORAGE
++	/* The device's source storage (package/AsphaltSourceStorage): after vfsinit, before root discovery.
++	 * Boot argument native-source-storage=1 gates it at runtime. */
++	extern void native_source_storage_start(void);
++	native_source_storage_start();
++#endif
+ #if DEVELOPMENT || DEBUG
+ 	native_apfs_load_probe();
+ 	native_mobile_graphics_load_probe();
