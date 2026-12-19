@@ -22,13 +22,26 @@
 "archives" = ["build-corecrypto-14.py", "build-corecrypto-14.py --namespace", "component:ArmDTPlatform", "component:ArmCpu", "build-libpthread-kernel.py", "component:AppleKeyStoreState", "component:SoftwareAES"]
 
 ["firmware"]
-# P0'.4: derived from uefi-liuqin (Mu-Silicium, Platforms/Nothing/pongPkg) -> Platforms/Lenovo/asphaltPkg. Not yet built.
+# Derived from uefi-liuqin (Mu-Silicium, Platforms/Nothing/pongPkg -> liuqinPkg) -> Platforms/Lenovo/asphaltPkg, applied
+# as an overlay (uefi-asphalt-overlay/apply.sh). The standalone build_uefi.py build passed; this section drives
+# the framework build firmware step so the final FD carries the framework DarwinBoot for macOS 27.3.
 "config" = "asphalt"
 "dsc" = "Platforms/Lenovo/asphaltPkg/asphalt.dsc"
 "fd" = "Build/asphaltPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
 "submodules" = ["Common/Mu", "Common/Mu_OEM_Sample", "Silicium-ACPI", "Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl"]
-"patches" = ["Resources/MuPatches/asphalt-mu-basecore.patch"]
-"packages" = ["{uefi}", "{uefi}/Platforms/Lenovo", "{tree}/package", "{tree}/drivers/DarwinBoot", "{edk2}", "{uefi}/Common/Mu"]
+# The boot image's device tree, compiled from the board DTS inside the build tree (as UniXNU-liuqin does);
+# [bootimg] dtb names the same path.
+"preflight" = ["scripts/build-hardware-dtb.py --source dts/asphalt.dts --output build/asphalt/asphalt.dtb"]
+# What uefi-liuqin's build_uefi.py applies to Mu_Basecore, in its order; the platform carries no device
+# patch (asphaltPkg is liuqinPkg's sibling) and the framework's edk2 feed is the same commit (cfb9372).
+"patches" = ["Resources/MuPatches/AsmMacroLib.patch", "Resources/MuPatches/Auth-Service.patch", "Resources/MuPatches/Boot-Manager.patch", "Resources/MuPatches/Timer.patch", "Resources/MuPatches/Usb-Bus.patch"]
+# The roots of asphaltPkg/DeviceBuild.py PackagesPath, as the framework sees them ({uefi} = the Mu-Silicium
+# checkout, {edk2} = its mu_basecore feed). Platforms/Nothing (pongPkg) carries the SM8475 family's shared
+# glue that every SM8475 platform package in the tree includes, liuqinPkg included.
+# {tree}/drivers/DarwinBoot precedes {uefi}: uefi-liuqin carries Platforms/Nothing/DarwinBootPkg (DarwinBoot24,
+# the Darwin 24 / iPadOS 18 loader) at the same relative path DarwinBootPkg/Driver/DarwinBoot.inf as the
+# framework's current DarwinBoot; the macOS 27.3 fileset kernel needs the framework's, so it must resolve first.
+"packages" = ["{tree}/drivers/DarwinBoot", "{uefi}", "{uefi}/Platforms/Lenovo", "{uefi}/Platforms/Nothing", "{tree}/package", "{edk2}", "{uefi}/Common/Mu", "{uefi}/Common/Mu_OEM_Sample", "{uefi}/Silicon/Qualcomm", "{uefi}/Silicon/Silicium", "{uefi}/Silicium-ACPI", "{uefi}/Silicium-ACPI/Platforms/Nothing", "{uefi}/Silicium-ACPI/Silicon/Qualcomm"]
 
 ["firmware"."defines"]
 "ENABLE_SECUREBOOT" = "0"
@@ -62,7 +75,9 @@
 "owned_memory_size" = "0x17cc00000"
 
 ["bootimg"]
-"dtb" = "out/inputs/asphalt-boot.dtb"
+# The bootloader-facing device tree that the firmware preflight compiles from dts/asphalt.dtb (relative to
+# the build tree). The payload carries its own generated copy with the chosen nodes (kernel.macho.adt).
+"dtb" = "build/asphalt/asphalt.dtb"
 "embed_payload" = true
 
 ["bootimg"."image"]
