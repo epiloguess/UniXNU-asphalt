@@ -1,0 +1,6 @@
+# Resolved git sources are recorded by "unixnu fetch" in unixnu.lock. Local sources are never recorded.
+[[source]]
+kind = "soc"
+name = "sm8475"
+# Local until the fork is published: UniXNU-soc-seed (document97) + patches/xnu-12377/series for the macOS 27.3 line.
+local = "../UniXNU-sm8475-common"

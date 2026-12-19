@@ -1,0 +1,106 @@
+"schema_version" = 2
+
+# Lenovo Legion Y700 Gen 2 (2023) / TB320FC / "asphalt", SM8475 (Cape): UniXNU format 2, macOS 27.3 (26C5035r).
+# Derived board-for-board from UniXNU-xiaomipad8pro (4 KiB tablet, macOS-only, bring-up slice) and the
+# UniXNU-sheng board file (the macOS override reference). Hardware facts: this tablet's running mainline
+# device tree (/proc/device-tree, read-only 2026-12-19) and sm8475-lenovo-asphalt-row.dts of y700-mainline.
+# SM8475 board data (memory, buttons, touch, UFS) cross-checked against document97/UniXNU-liuqin dts/.
+
+["board"]
+"name" = "asphalt"
+"soc" = "SM8475"
+"description" = "Lenovo Legion Y700 Gen 2 (2023, TB320FC)"
+"kit" = "asphalt"
+"soc_source" = "sm8475"
+"os_profile" = "macos-27.3-26C5035r"
+
+["kernel"]
+"defconfig" = "asphalt_macos_defconfig"
+"config_fragments" = ["arch:configs/common.config", "soc:configs/sm8475.config", "os:configs/macos.config"]
+"patch_series" = ["arch:patches/xnu/series", "soc:patches/xnu-12377/series", "os:patches/xnu/series", "device:patches/xnu/series"]
+# Slice 1: the sheng macOS archive list minus everything that needs a driver we do not have yet (no UFS, no GPU).
+"archives" = ["build-corecrypto-14.py", "build-corecrypto-14.py --namespace", "component:ArmDTPlatform", "component:ArmCpu", "build-libpthread-kernel.py", "component:RamBlock", "component:AppleKeyStoreState", "component:SoftwareAES"]
+
+["firmware"]
+# P0'.4: derived from uefi-liuqin (Mu-Silicium, Platforms/Nothing/pongPkg) -> Platforms/Lenovo/asphaltPkg. Not yet built.
+"config" = "asphalt"
+"dsc" = "Platforms/Lenovo/asphaltPkg/asphalt.dsc"
+"fd" = "Build/asphaltPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+"submodules" = ["Common/Mu", "Common/Mu_OEM_Sample", "Silicium-ACPI", "Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl"]
+"patches" = ["Resources/MuPatches/asphalt-mu-basecore.patch"]
+"packages" = ["{uefi}", "{uefi}/Platforms/Lenovo", "{tree}/package", "{tree}/drivers/DarwinBoot", "{edk2}", "{uefi}/Common/Mu"]
+
+["firmware"."defines"]
+"ENABLE_SECUREBOOT" = "0"
+"MEMORY_PROTECTION" = "TRUE"
+"SHIP_MODE" = "FALSE"
+"DEVICE_MODEL" = "asphalt"
+"UNIXNU" = "1"
+"BUILDID_STRING" = "asphalt-el1-slice1"
+
+["payload"]
+"volume" = "ASPHALTESP"
+"size_mib" = 160
+"loader" = "firmware"
+"title" = "macOS (native, EL1) Y700 2023"
+"timeout" = 10
+"panic_screen" = false
+# 12 GB unit: the ABL memory node has five banks; the largest hole-free span is 0x900000000 + 6 GiB (see dts/asphalt.dts).
+"dram_size" = "0x17ce00000"
+# timebase: SM8475 generic counter is 19.2 MHz (soc.toml), not the 24 MHz of SM8750.
+"kernel_args" = ["-v", "serial=0", "debug=0x14e", "cpus=1", "kt_fixed_zones=240", "-no_slto_panic", "offline-legacy-gop=1", "disable-watchdogd=1", "timebase-hz=19200000"]
+
+["payload.runtime"]
+"enabled" = false
+"userland_manifest" = "configs/userland.toml"
+
+["payload"."adt"]
+# Mac17,11 identity of the macOS profile (porting/macos.md).
+"chip_id" = "6050"
+"unique_chip_id" = "required"
+"packed_data_ramdisk" = true
+"owned_memory_size" = "0x17cc00000"
+
+["bootimg"]
+"dtb" = "out/inputs/asphalt-boot.dtb"
+"embed_payload" = true
+
+["bootimg"."image"]
+# Same header the SM8475 liuqin port boots with RAM-only `fastboot boot` (scripts/build-bootimg.py).
+"header_version" = 4
+"pagesize" = 4096
+"kernel_compression" = "none"
+"os_version" = "13.0.0"
+"os_patch_level" = "2024-06"
+"base" = "0x0"
+"kernel_offset" = "0x00008000"
+"ramdisk_offset" = "0x01000000"
+"tags_offset" = "0x00000100"
+
+["device_tree"]
+"source" = "device:dts/asphalt.dts"
+"include_dirs" = ["soc:dts"]
+
+["components"]
+"include" = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "RamBlock", "GopFramebuffer", "AppleKeyStoreState", "SoftwareAES"]
+
+["adt"]
+["adt"."chosen"."u32"]
+"kernel-ctrr-to-be-enabled" = 0
+"display-scale" = 2
+"display-rotation" = 0
+["adt"."defaults"."u32"]
+"sleep-disabled" = 1
+"vmm-present" = 1
+["adt"."product"."string"]
+"artwork-display-gamut" = "sRGB"
+["adt"."buttons"."string"]
+"compatible" = "buttons"
+"device_type" = "buttons"
+["adt"."buttons"."strings"]
+"button-names" = ["hold", "voldown", "volup"]
+
+["package"]
+"unixnu" = "../UniXNU"
+["package"."defconfig"]
+"macos-27.3-26C5035r" = "asphalt_macos_defconfig"

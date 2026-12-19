@@ -1,0 +1,19 @@
+schema_version = 1
+
+[device]
+name = "asphalt"
+soc = "SM8475"
+os_profile = "macos-27.3-26C5035r"
+summary = "Lenovo Legion Y700 Gen 2 (2023, TB320FC) native macOS 27.3 on SM8475: UniXNU format 2 bring-up, slice 1 (kernel + GOP display + buttons from a RAM payload; no UFS, GPU, Wi-Fi yet)."
+
+[[area]]
+id = "configuration"
+status = "host-verified"
+paths = ["board.toml", "feeds.toml", "configs/**", "dts/**", "patches/**"]
+inputs = ["UniXNU-xiaomipad8pro board.toml (4 KiB macOS tablet, slice 1)", "UniXNU-sheng board.toml (macOS override reference)", "UniXNU-soc-seed sm8475 (document97)", "this tablet's running mainline device tree (2026-12-19)"]
+configuration = ["board.toml selects dts/asphalt.dts, asphalt_macos_defconfig (4 KiB), soc sm8475 (local fork with patches/xnu-12377/series), macos-27.3-26C5035r", "XNU window 0x900000000 + 0x17ce00000 (ends at the stock ramoops); four other DRAM banks reserved"]
+findings = ["dts/asphalt.dts compiles with dtc against sm8475.dtsi (5057-byte dtb); memory, ramoops, splash, cpus, ufshc, intc nodes present", "SM8475 numbers cores in MPIDR Affinity1 like SM8550; the generic native-smp-secondary patch applies unchanged"]
+completion = ["Host: TOML parse and dtc compile of the device tree. No device run yet."]
+limits = ["UEFI board package (asphaltPkg) not written; firmware step is unverified", "unique_chip_id and the stock boot DTB are device-side inputs, not collected"]
+next_action = ["Derive Platforms/Lenovo/asphaltPkg from uefi-liuqin pongPkg", "First macOS-runner compile of kernel + payload"]
+evidence = []

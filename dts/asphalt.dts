@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Lenovo Legion Y700 Gen 2 (2023, TB320FC, "asphalt", SM8475/Cape): the hardware the ADT is generated from
+// (UniXNU devicetree.generate). Facts from this tablet's running mainline device tree (/proc/device-tree,
+// read-only 2026-12-19: five DRAM banks, 38 reserved-memory nodes) and sm8475-lenovo-asphalt-row.dts of
+// y700-mainline. SM8475 board data cross-checked against document97/UniXNU-liuqin dts/liuqin.dts.
+// Written for UniXNU; no Linux DTS text copied.
+/dts-v1/;
+/include/ "sm8475.dtsi"
+
+/ {
+    model = "Lenovo Legion Y700 Gen 2 (2023)";
+    compatible = "lenovo,asphalt", "qcom,sm8475";
+
+    // XNU takes one contiguous DRAM range (devicetree.generate). The ABL memory node of this 12 GB unit:
+    //   0x80000000 + 0x6a000000   0xed900000 + 0x12700000   0x800000000 + 0x39900000
+    //   0x840000000 + 0xc0000000   0x900000000 + 0x180000000
+    // Only the last bank is both large and hole-free; it ends at 0xa80000000. The stock ramoops
+    // (0xa7ce00000 + 2 MiB, pstore of the running kernel) sits inside it, so the XNU window stops there:
+    // 0x900000000 + 0x17ce00000 (5.95 GiB) and the panic-log region is kept out of reach. The other four banks
+    // are reserved below so no tool hands them out (same policy as liuqin.dts / piano.dts).
+    memory@900000000 {
+        device_type = "memory";
+        reg = <0x9 0x00000000 0x1 0x7ce00000>;
+    };
+
+    reserved-memory {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+
+        // The four DRAM banks outside the XNU window.
+        dram0: dram-bank0@80000000 { reg = <0x0 0x80000000 0x0 0x6a000000>; no-map; };
+        dram1: dram-bank1@ed900000 { reg = <0x0 0xed900000 0x0 0x12700000>; no-map; };
+        dram2: dram-bank2@800000000 { reg = <0x8 0x00000000 0x0 0x39900000>; no-map; };
+        dram3: dram-bank3@840000000 { reg = <0x8 0x40000000 0x0 0xc0000000>; no-map; };
+
+        // Firmware regions of the running DT (all below 4 GiB except ramoops). Listed so no tool hands them out.
+        fw@80000000 { reg = <0x0 0x80000000 0x0 0x600000>; no-map; };   /* QHEE / hyp */
+        fw@80600000 { reg = <0x0 0x80600000 0x0 0x40000>; no-map; };
+        fw@80640000 { reg = <0x0 0x80640000 0x0 0x1c0000>; no-map; };
+        fw@80800000 { reg = <0x0 0x80800000 0x0 0x60000>; no-map; };   /* AOP */
+        fw@80860000 { reg = <0x0 0x80860000 0x0 0x20000>; no-map; };   /* cmd-db */
+        fw@80880000 { reg = <0x0 0x80880000 0x0 0x20000>; no-map; };   /* smem */
+        fw@808a0000 { reg = <0x0 0x808a0000 0x0 0x40000>; no-map; };
+        fw@808e0000 { reg = <0x0 0x808e0000 0x0 0x4000>; no-map; };
+        fw@808e4000 { reg = <0x0 0x808e4000 0x0 0x10000>; no-map; };
+        fw@80900000 { reg = <0x0 0x80900000 0x0 0x200000>; no-map; };
+        fw@80b00000 { reg = <0x0 0x80b00000 0x0 0x100000>; no-map; };
+        fw@80c00000 { reg = <0x0 0x80c00000 0x0 0x4600000>; no-map; };
+        fw@85700000 { reg = <0x0 0x85700000 0x0 0x700000>; no-map; };
+        fw@85e00000 { reg = <0x0 0x85e00000 0x0 0x2100000>; no-map; };
+        fw@88000000 { reg = <0x0 0x88000000 0x0 0x1900000>; no-map; };
+        fw@89900000 { reg = <0x0 0x89900000 0x0 0x2000000>; no-map; };
+        fw@8b900000 { reg = <0x0 0x8b900000 0x0 0x10000>; no-map; };
+        fw@8b910000 { reg = <0x0 0x8b910000 0x0 0xa000>; no-map; };
+        fw@8b91a000 { reg = <0x0 0x8b91a000 0x0 0x2000>; no-map; };
+        fw@8ba00000 { reg = <0x0 0x8ba00000 0x0 0x180000>; no-map; };
+        fw@8bb80000 { reg = <0x0 0x8bb80000 0x0 0x60000>; no-map; };
+        fw@8bbe0000 { reg = <0x0 0x8bbe0000 0x0 0x20000>; no-map; };
+        fw@8bc00000 { reg = <0x0 0x8bc00000 0x0 0x13200000>; no-map; };
+        fw@9ee00000 { reg = <0x0 0x9ee00000 0x0 0x700000>; no-map; };
+        fw@9f500000 { reg = <0x0 0x9f500000 0x0 0x800000>; no-map; };
+        fw@a6e00000 { reg = <0x0 0xa6e00000 0x0 0x40000>; no-map; };
+        fw@a6f00000 { reg = <0x0 0xa6f00000 0x0 0x100000>; no-map; };
+        fw@e0000000 { reg = <0x0 0xe0000000 0x0 0x600000>; no-map; };
+        fw@e0600000 { reg = <0x0 0xe0600000 0x0 0x400000>; no-map; };
+        fw@e0a00000 { reg = <0x0 0xe0a00000 0x0 0x100000>; no-map; };
+        fw@e0b00000 { reg = <0x0 0xe0b00000 0x0 0x4af3000>; no-map; };
+        fw@e55f3000 { reg = <0x0 0xe55f3000 0x0 0x9000>; no-map; };
+        fw@e55fc000 { reg = <0x0 0xe55fc000 0x0 0x4000>; no-map; };
+        fw@e5600000 { reg = <0x0 0xe5600000 0x0 0x100000>; no-map; };
+        fw@e8800000 { reg = <0x0 0xe8800000 0x0 0x100000>; no-map; };
+        fw@e8900000 { reg = <0x0 0xe8900000 0x0 0x1200000>; no-map; };
+        fw@e9b00000 { reg = <0x0 0xe9b00000 0x0 0x500000>; no-map; };
+
+        // The ABL splash framebuffer (2560x1600x4 is 15.6 MiB; the carve-out is 43 MiB), scanned out by the DPU
+        // pipeline ABL left running. The UEFI GOP and XNU's boot console draw here.
+        splash_region: framebuffer@b8000000 {
+            label = "cont_splash_region";
+            reg = <0x0 0xb8000000 0x0 0x2b00000>;
+            no-map;
+        };
+
+        // Stock ramoops: pstore of the running kernel, inside the top DRAM bank. Kept out of the XNU window.
+        ramoops: ramoops@a7ce00000 {
+            compatible = "ramoops";
+            reg = <0xa 0x7ce00000 0x0 0x200000>;
+            no-map;
+        };
+    };
+};
+
+// UFS (ufshc@1d84000) and pcie0 stay disabled until their drivers exist in the sm8475 soc module.
