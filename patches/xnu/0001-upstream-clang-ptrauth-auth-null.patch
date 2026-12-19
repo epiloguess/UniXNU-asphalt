@@ -1,0 +1,29 @@
+From: UniXNU-asphalt <noreply@example.com>
+Subject: [PATCH 1/1] libkern/os/base.h: build the auth-null pointer macro with upstream clang
+
+Apple clang accepts a fourth __ptrauth argument ("authenticates-null-values"); upstream LLVM
+(any version, incl. 24) stops at three, so the UniXNU macOS 27.3 profile cannot compile
+libfirehose on a Linux host. Keep Apple's form under __apple_build_version__ and fall back
+to the three-argument form otherwise: null stays unsigned, and only xnu-private fields
+(e.g. ucred.cr_label) use this macro, so the kernel ABI is unchanged.
+
+Same change as onepluspad-2pro-macos 0007-macOS-target-build (lateautumn233 / DroidVM lineage),
+the community's documented adaptation for building the k27 XNU with upstream clang.
+---
+diff --git a/libkern/os/base.h b/libkern/os/base.h
+index 243507d..0e60280 100644
+--- a/libkern/os/base.h
++++ b/libkern/os/base.h
+@@ -355,7 +355,12 @@ typedef void (^os_block_t)(void);
+ #if __has_feature(ptrauth_calls)
+ #include <ptrauth.h>
+ #define OS_PTRAUTH_SIGNED_PTR(type) __ptrauth(ptrauth_key_process_independent_data, 1, ptrauth_string_discriminator(type))
++#if defined(__apple_build_version__)
+ #define OS_PTRAUTH_SIGNED_PTR_AUTH_NULL(type) __ptrauth(ptrauth_key_process_independent_data, 1, ptrauth_string_discriminator(type), "authenticates-null-values")
++#else
++/* upstream LLVM 21 has no "authenticates-null-values" option; null stays unsigned (only xnu-private fields use this) */
++#define OS_PTRAUTH_SIGNED_PTR_AUTH_NULL(type) __ptrauth(ptrauth_key_process_independent_data, 1, ptrauth_string_discriminator(type))
++#endif
+ #define OS_PTRAUTH_DISCRIMINATOR(str) ptrauth_string_discriminator(str)
+ #define __ptrauth_only
+ #else //  __has_feature(ptrauth_calls)

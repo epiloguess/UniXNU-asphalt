@@ -1,1 +1,3 @@
-# asphalt device patches for the UniXNU macOS 27.3 line (none yet).
+# asphalt device patches for the UniXNU macOS 27.3 line, in application order.
+# 0001: upstream-clang (Linux host) build of the auth-null ptrauth macro; see the patch header.
+0001-upstream-clang-ptrauth-auth-null.patch
