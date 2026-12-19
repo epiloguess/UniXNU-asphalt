@@ -61,7 +61,11 @@
 # 12 GB unit: the ABL memory node has five banks; the largest hole-free span is 0x900000000 + 6 GiB (see dts/asphalt.dts).
 "dram_size" = "0x17ce00000"
 # timebase: SM8475 generic counter is 19.2 MHz (soc.toml), not the 24 MHz of SM8750.
-"kernel_args" = ["-v", "serial=0", "debug=0x14e", "cpus=1", "kt_fixed_zones=240", "-no_slto_panic", "offline-legacy-gop=1", "disable-watchdogd=1", "timebase-hz=19200000"]
+# vc-text=1: the macOS profile's macos-verbose-text-console.patch keeps XNU's own framebuffer text
+# console off unless asked; with it the kernel console is drawn on the boot framebuffer DarwinBoot
+# passes from the UEFI GOP (the stock splash buffer on this board) - the only on-screen channel of
+# slice 0, which has no display kext.
+"kernel_args" = ["-v", "vc-text=1", "serial=0", "debug=0x14e", "cpus=1", "kt_fixed_zones=240", "-no_slto_panic", "disable-watchdogd=1", "timebase-hz=19200000"]
 
 ["payload.runtime"]
 "enabled" = false
