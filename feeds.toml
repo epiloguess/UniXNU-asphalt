@@ -2,5 +2,6 @@
 [[source]]
 kind = "soc"
 name = "sm8475"
-# Local until the fork is published: UniXNU-soc-seed (document97) + patches/xnu-12377/series for the macOS 27.3 line.
-local = "../UniXNU-sm8475-common"
+# Published fork: UniXNU-soc-seed (document97) + patches/xnu-12377/series for the macOS 27.3 line, pinned.
+git = "https://github.com/epiloguess/UniXNU-sm8475-common"
+commit = "a8b37cd07584dff256603d50f57f9ef043fd5fa3"
