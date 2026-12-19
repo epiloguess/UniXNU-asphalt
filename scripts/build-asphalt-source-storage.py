@@ -123,17 +123,29 @@ OSDefineOperatorMethods(IOBlockStorageDevice)
     osx.write_text("#include <TargetConditionals.h>\n#undef TARGET_OS_OSX\n#define TARGET_OS_OSX 1\n")
 
     ss_dir = device / "package/AsphaltSourceStorage"
+    # ASPHALT_UFS=1: the SM8475 UFS transport (package/AsphaltUfs, tb322fc's ShengUfs with the SM8475 GCC
+    # page and no ufs_mem_phy_gdsc), inherited DMA from the firmware. Runtime gate native-ufs-root=1.
+    ufs_dir = device / "package/AsphaltUfs"
+    # ASPHALT_UFS=1 selects it; otherwise follow the kernel configuration (the defconfig's
+    # XNU_EXTRA_CFLAGS carries -DXNU_ASPHALT_UFS=1 for the UFS slice), so "unixnu release" needs no extra env.
+    with_ufs = os.environ.get("ASPHALT_UFS", "0") == "1"
+    if not with_ufs:
+        config = tree.parent / ".config"
+        with_ufs = config.is_file() and "-DXNU_ASPHALT_UFS=1" in config.read_text()
     root_part = os.environ.get("ASPHALT_ROOT_PARTITION", "unixnu")
 
     includes = [
         output,
         output / "headers/include",
         ss_dir,
+        *([ufs_dir] if with_ufs else []),
         verified_root / "include",
         virtio_block,
         tree / ".cache/xnu-work/osfmk",
     ]
     flags = [
+        *(["-DNATIVE_UFS_SM8475=1", "-DELDEN_INHERITED_UFS_DMA=1", "-DNATIVE_UFS_SOURCE_API=1",
+           f'-DXNU_ASPHALT_ROOT_PARTITION="{root_part}"'] if with_ufs else []),
         f'-DASPHALT_ROOT_PARTITION="{root_part}"',
         f'-DXNU_ASPHALT_UFS_ROOT_PARTITION="{root_part}"',
                 "-DNATIVE_VERIFIED_BLOCK=1",
@@ -145,17 +157,21 @@ OSDefineOperatorMethods(IOBlockStorageDevice)
 
     sources = [
         base_cpp,
+        *([ufs_dir / "NativeUfs.cpp"] if with_ufs else []),
         ram_block / "NativeRamBlock.cpp",
         ss_dir / "SourceStorage.cpp",
         ss_dir / "SourceRootPolicies.cpp",
         ss_dir / "SourceRootBinding.cpp",
         ss_dir / "BootWatchdogPolicy.c",
-        ss_dir / "AsphaltStoreStubs.c",
+        *([] if with_ufs else [ss_dir / "AsphaltStoreStubs.c"]),
+        ss_dir / "AsphaltAesStatus.c",
         verified_root / "src/verified_root.c",
         verified_root / "adapters/xnu_crypto.c",
         anchor,
     ]
-    deferred_set = {base_cpp, ram_block / "NativeRamBlock.cpp"}
+    deferred_set = {base_cpp, ram_block / "NativeRamBlock.cpp", *([ufs_dir / "NativeUfs.cpp"] if with_ufs else [])}
+    if with_ufs:
+        flags.append("-DXNU_ASPHALT_UFS=1")
     objects: list[Path] = []
 
     for path in sources:
@@ -164,6 +180,8 @@ OSDefineOperatorMethods(IOBlockStorageDevice)
         obj = output / (path.stem + ".o")
         extra = list(flags)
         cmd = build_compile_cmd(rec, path, obj, includes, extra, c_only=(path.suffix == ".c"))
+        if path.name == "NativeUfs.cpp":
+            extra.append("-Oz")
         if path.name == "BootWatchdogPolicy.c":
             filtered: list[str] = []
             skip = False

@@ -20,6 +20,7 @@ extern "C" void source_storage_ufs_init(void) __asm__("__GLOBAL__sub_I_NativeUfs
 extern "C" IOService *native_ufs_source_create(void);
 extern "C" volatile uint32_t native_ufs_root_step;
 extern "C" const char *volatile native_ufs_root_failure;
+extern "C" void native_ufs_inspect_pre_policy(void);
 #endif
 
 // Weak fallback when CONFIG_XNU_BOOT_PROGRESS=n (NativeUfs calls boot_progress_poll
@@ -78,6 +79,19 @@ extern "C" void native_source_storage_start(void)
         panic("ASPHALT SourceStorage: base size %u differs from source %lu",
               storageParent ? storageParent->getClassSize() : 0, sizeof(IOBlockStorageDevice));
     ASPHALT_SS_STEP("base-class-lookup-done");
+
+#if defined(XNU_ASPHALT_UFS) && XNU_ASPHALT_UFS
+    // SM8475 bring-up: native-ufs-probe=13 surveys the controller (GCC clock/GDSC page, UFSHCI, no
+    // writes) before the root-policy handoff, which fails closed on the inert Stage-1 anchor and would
+    // otherwise stop the boot before the UFS steps. It panics with the values so they stay on screen.
+    {
+        unsigned probe = 0;
+        if (PE_parse_boot_argn("native-ufs-probe", &probe, sizeof(probe)) && probe == 13) {
+            ASPHALT_SS_STEP("ufs-pre-policy-inspect");
+            native_ufs_inspect_pre_policy();
+        }
+    }
+#endif
 
     ASPHALT_SS_STEP("root-policy-begin");
     if (!native_source_root_policies_load())

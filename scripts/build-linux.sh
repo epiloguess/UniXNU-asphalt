@@ -36,9 +36,18 @@ rm -f "$OUT"/tree/.cache/fakeroot/.xnu-*-headers 2>/dev/null || true
 stage() {
   case $1 in
     kernel)
+      # DEFCONFIG=asphalt_macos_ufs_defconfig ASPHALT_UFS=1 scripts/build-linux.sh kernel  -> slice 2 (UFS)
       export PATH=$KERNEL_PATH
-      [ -f "$OUT/.config" ] || python3 ./unixnu defconfig asphalt_macos_defconfig -D "$SRC/UniXNU-asphalt" --os macos-27
-      python3 ./unixnu build kernel -j "${JOBS:-64}" --os macos-27 ;;
+      [ -n "${ASPHALT_UFS:-}" ] && export ASPHALT_UFS
+      if [ -n "${DEFCONFIG:-}" ]; then
+        # A non-default defconfig: select it by name (the work tree is out/<device>/<os>/<name>; without
+        # --os the build takes the defconfig the state recorded last).
+        python3 ./unixnu defconfig "$DEFCONFIG" -D "$SRC/UniXNU-asphalt" --os macos-27
+        python3 ./unixnu build kernel -j "${JOBS:-64}"
+      else
+        [ -f "$OUT/.config" ] || python3 ./unixnu defconfig asphalt_macos_defconfig -D "$SRC/UniXNU-asphalt" --os macos-27
+        python3 ./unixnu build kernel -j "${JOBS:-64}" --os macos-27
+      fi ;;
     firmware)
       export PATH=$SYSTEM_PATH "${GNU_HOST_TOOLS[@]}"
       python3 ./unixnu build firmware --os macos-27 -D "$SRC/UniXNU-asphalt" --uefi "$UEFI" ;;

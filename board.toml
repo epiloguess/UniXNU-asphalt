@@ -15,10 +15,10 @@
 "os_profile" = "macos-27.3-26C5035r"
 
 ["kernel"]
-"defconfig" = "asphalt_macos_defconfig"
+"defconfig" = "asphalt_macos_ufs_defconfig"
 "config_fragments" = ["arch:configs/common.config", "soc:configs/sm8475.config", "os:configs/macos.config"]
 "patch_series" = ["arch:patches/xnu/series", "soc:patches/xnu-12377/series", "os:patches/xnu/series", "device:patches/xnu/series"]
-# Slice 1: slice 0 plus the device source-storage archive (build-asphalt-source-storage.py: framework IOBlockStorageDevice/RamBlock/VerifiedRoot + package/AsphaltSourceStorage).
+# Slice 2: slice 0 plus the device source-storage archive with the SM8475 UFS transport (slice 1 = asphalt_macos_defconfig, no UFS) (build-asphalt-source-storage.py: framework IOBlockStorageDevice/RamBlock/VerifiedRoot + package/AsphaltSourceStorage).
 "archives" = ["build-corecrypto-14.py", "build-corecrypto-14.py --namespace", "component:ArmDTPlatform", "component:ArmCpu", "build-libpthread-kernel.py", "build-asphalt-source-storage.py", "component:AppleKeyStoreState", "component:SoftwareAES"]
 
 ["firmware"]
@@ -65,7 +65,7 @@
 # console off unless asked; with it the kernel console is drawn on the boot framebuffer DarwinBoot
 # passes from the UEFI GOP (the stock splash buffer on this board) - the only on-screen channel of
 # slice 0, which has no display kext.
-"kernel_args" = ["-v", "vc-text=1", "serial=0", "debug=0x14e", "cpus=1", "kt_fixed_zones=240", "-no_slto_panic", "disable-watchdogd=1", "timebase-hz=19200000", "native-source-storage=1"]
+"kernel_args" = ["-v", "vc-text=1", "serial=0", "debug=0x14e", "cpus=1", "kt_fixed_zones=240", "-no_slto_panic", "disable-watchdogd=1", "timebase-hz=19200000", "native-source-storage=1", "native-ufs-probe=13"]
 
 ["payload.runtime"]
 "enabled" = false
@@ -122,4 +122,4 @@
 ["package"]
 "unixnu" = "../UniXNU"
 ["package"."defconfig"]
-"macos-27.3-26C5035r" = "asphalt_macos_defconfig"
+"macos-27.3-26C5035r" = "asphalt_macos_ufs_defconfig"

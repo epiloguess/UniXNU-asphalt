@@ -1,19 +1,13 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /*
- * asphalt slice 1 has no UFS driver. The framework's NativeRamBlock (Data persistence, data-persist=2),
- * kits/VerifiedRoot and this package's SourceRootBinding reach the device's persistent store and AES
- * personality through weak imports; a static kernel link still needs them. Every entry here reports
- * "no store / not authenticated / AES not registered", so the paths stay off and nothing is trusted:
- * the slice stops at the root-policy handoff, which fails closed on the inert anchor.
- * Signatures: drivers/RamBlock/NativeRamBlock.cpp (store API), SourceRootBinding.cpp (block_authenticates),
- * tb322fc's Macos27Services.cpp (the native_aes_* variables it defines for BootWatchdogPolicy.c).
+ * The persistent store as seen without a UFS driver (slice 1). The framework's NativeRamBlock (Data
+ * persistence, data-persist=2), kits/VerifiedRoot and this package's SourceRootBinding reach the device's
+ * store through weak imports; a static kernel link still needs them. Every entry reports "no store /
+ * not authenticated", so the paths stay off and nothing is trusted. Not linked when package/AsphaltUfs
+ * is (NativeUfs defines them). Signatures: drivers/RamBlock/NativeRamBlock.cpp (store API),
+ * SourceRootBinding.cpp (block_authenticates).
  */
 #include <stdint.h>
-
-volatile uint32_t native_aes_kat_status = 0;
-volatile uint32_t native_aes_registered = 0;
-volatile uint32_t native_aes_completed = 0;
-volatile uint32_t native_aes_nonce_key_uses = 0;
 
 unsigned native_ufs_store_mode(void) { return 0; }
 
