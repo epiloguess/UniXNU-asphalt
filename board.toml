@@ -123,3 +123,14 @@
 "unixnu" = "../UniXNU"
 ["package"."defconfig"]
 "macos-27.3-26C5035r" = "asphalt_macos_ufs_defconfig"
+
+# The flash target for a macOS root (Phase 2). Geometry of this tablet's idle `userdata` partition
+# (sda15: 67,108,864 x 512 B = 32.0 GiB, unmounted; / is sda16 "linux") in 4096-byte blocks -- the least
+# invasive option: write that one partition, leave the GPT alone. The community carves a dedicated
+# `unixnu` partition instead (iceland: 84-300 GiB). Nothing is written by any build step; the userdata
+# report prints the fastboot command for the user to run after an explicit decision.
+[userdata]
+target_partition = "userdata"
+first_lba = 0
+last_lba = 8388607
+lba_bytes = 4096
