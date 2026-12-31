@@ -7,3 +7,11 @@
 0003-kernel-stack-shift-4k.patch
 # 0004: bsd_init hook that starts the device source storage (XNU_ASPHALT_SOURCE_STORAGE=1, native-source-storage=1).
 0004-asphalt-source-storage-hook.patch
+# 0005: under Qualcomm Gunyah, EL1 does not own the physical timer; writing CNTP_CTL_EL0 traps. Keep the virtual timer only.
+0005-timers-avoid-trapped-physical-timer.patch
+# 0006: PR #350 linux-iokit-vtable-compare (Linux clang arm64e IOKit vtable PAC override compares)
+0006-linux-iokit-vtable-compare.patch
+# 0007: temporary early-boot kprintf markers for v31 PAC-failure diagnosis
+0007-asphalt-earlyboot-markers.patch
+# 0008: temporary kperf/ml_wait_max_cpus/scheduler printf markers for v33 diagnosis
+0008-asphalt-kperf-wait-markers.patch

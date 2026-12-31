@@ -1,0 +1,87 @@
+--- a/osfmk/kperf/kperf.c
++++ b/osfmk/kperf/kperf.c
+@@ -73,6 +73,8 @@
+ 	return zpercpu_get(intr_samplev);
+ }
+ 
++extern int printf(const char *fmt, ...);
++
+ void
+ kperf_init_early(void)
+ {
+@@ -80,11 +82,14 @@
+ 	 * kperf allocates based on the number of CPUs and requires them to all be
+ 	 * accounted for.
+ 	 */
+-	ml_wait_max_cpus();
++	if (ml_get_interrupts_enabled()) printf("[asphalt] k: kperf_init_early enter\n");
++	unsigned int asphalt_mc = ml_wait_max_cpus();
++	if (ml_get_interrupts_enabled()) printf("[asphalt] k: after ml_wait_max_cpus mc=%u\n", asphalt_mc);
+ 
+ 	boolean_t found_kperf = FALSE;
+ 	char kperf_config_str[64];
+ 	found_kperf = PE_parse_boot_arg_str("kperf", kperf_config_str, sizeof(kperf_config_str));
++	if (ml_get_interrupts_enabled()) printf("[asphalt] k: after PE_parse_boot_arg_str found=%d\n", (int)found_kperf);
+ 	if (found_kperf && kperf_config_str[0] != '\0') {
+ 		kperf_kernel_configure(kperf_config_str);
+ 	}
+--- a/osfmk/arm/machine_routines_common.c
++++ b/osfmk/arm/machine_routines_common.c
+@@ -1388,16 +1388,23 @@
+ 	lck_mtx_unlock(&max_cpus_lock);
+ }
+ 
++extern int printf(const char *fmt, ...);
++
+ unsigned int
+ ml_wait_max_cpus(void)
+ {
+ 	assert(lockdown_done);
++	if (ml_get_interrupts_enabled()) printf("[asphalt] m: wait_max enter lockd=%d init=%d\n", lockdown_done ? 1 : 0, max_cpus_initialized);
+ 	lck_mtx_lock(&max_cpus_lock);
++	if (ml_get_interrupts_enabled()) printf("[asphalt] m: wait_max locked init=%d\n", max_cpus_initialized);
+ 	while (max_cpus_initialized != MAX_CPUS_SET) {
+ 		max_cpus_initialized = MAX_CPUS_WAIT;
++		if (ml_get_interrupts_enabled()) printf("[asphalt] m: wait_max sleeping init=%d\n", max_cpus_initialized);
+ 		lck_mtx_sleep(&max_cpus_lock, LCK_SLEEP_DEFAULT, &max_cpus_initialized, THREAD_UNINT);
++		if (ml_get_interrupts_enabled()) printf("[asphalt] m: wait_max woke init=%d\n", max_cpus_initialized);
+ 	}
+ 	lck_mtx_unlock(&max_cpus_lock);
++	if (ml_get_interrupts_enabled()) printf("[asphalt] m: wait_max unlocked max_cpus=%d\n", machine_info.max_cpus);
+ 	return machine_info.max_cpus;
+ }
+ 
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3455,6 +3455,8 @@
+ 	assert(self == current_thread_volatile());
+ 	assert(thread != self);
+ 
++	if (ml_get_interrupts_enabled()) printf("[asphalt] s: thread_dispatch thread=%p self=%p\n", thread, self);
++
+ 	if (thread != THREAD_NULL) {
+ 		/*
+ 		 * Do the perfcontrol callout for context switch.
+@@ -3469,6 +3471,7 @@
+ 		 * - We do not want to callout if "thread" is NULL.
+ 		 */
+ 		thread_csw_callout(thread, self, processor->last_dispatch);
++		if (ml_get_interrupts_enabled()) printf("[asphalt] s: after thread_csw_callout\n");
+ 
+ #if KASAN
+ 		if (thread->continuation != NULL) {
+@@ -3916,11 +3919,14 @@
+ 		    reason, VM_KERNEL_UNSLIDE(continuation), 0, 0, 0);
+ 	}
+ 
++	if (ml_get_interrupts_enabled()) printf("[asphalt] s: thread_block_reason self=%p processor=%p\n", self, processor);
+ 	do {
+ 		thread_lock(self);
+ 		new_thread = thread_select(self, processor, &reason);
++		if (ml_get_interrupts_enabled()) printf("[asphalt] s: thread_select returned new=%p\n", new_thread);
+ 		thread_unlock(self);
+ 	} while (!thread_invoke(self, new_thread, reason));
++	if (ml_get_interrupts_enabled()) printf("[asphalt] s: thread_block_reason after invoke\n");
+ 
+ 	splx(s);
+ 

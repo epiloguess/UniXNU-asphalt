@@ -58,6 +58,13 @@
 "title" = "macOS (native, EL1) Y700 2023"
 "timeout" = 10
 "panic_screen" = false
+# v29 free run: "entry_probe_reset_delay" = 10
+# v29 free run: "entry_probe_paint_halt" = true
+# v23: after _cpu_timebase_init returns (once in _arm_init); v22 passed _PE_init_platform #2
+# v24: after _PE_init_cpu returns (once in _arm_init); v23 passed _cpu_timebase_init
+# v29 free run: "entry_probe_reset_after" = "_fiq_context_init"
+# v29 free run: "entry_probe_reset_in" = "_arm_init"
+# v29 free run: "entry_probe_reset_occurrence" = 1
 # 12 GB unit: the ABL memory node has five banks; the largest hole-free span is 0x900000000 + 6 GiB (see dts/asphalt.dts).
 "dram_size" = "0x17ce00000"
 # timebase: SM8475 generic counter is 19.2 MHz (soc.toml), not the 24 MHz of SM8750.
@@ -65,7 +72,7 @@
 # console off unless asked; with it the kernel console is drawn on the boot framebuffer DarwinBoot
 # passes from the UEFI GOP (the stock splash buffer on this board) - the only on-screen channel of
 # slice 0, which has no display kext.
-"kernel_args" = ["-v", "vc-text=1", "serial=0", "debug=0x14e", "cpus=1", "kt_fixed_zones=240", "-no_slto_panic", "disable-watchdogd=1", "timebase-hz=19200000", "native-source-storage=1", "native-ufs-probe=13"]
+"kernel_args" = ["-v", "vc-text=1", "serial=3", "debug=0x14e", "cpus=1", "kt_fixed_zones=240", "-no_slto_panic", "use_contiguous_hint=0", "disable-watchdogd=1", "timebase-hz=19200000", "native-source-storage=1", "native-ufs-probe=13"]
 
 ["payload.runtime"]
 "enabled" = false
@@ -76,7 +83,7 @@
 "chip_id" = "6050"
 "unique_chip_id" = "required"
 "packed_data_ramdisk" = true
-"owned_memory_size" = "0x17cc00000"
+"owned_memory_size" = "0x170000000"
 
 ["bootimg"]
 # The bootloader-facing device tree that the firmware preflight compiles from dts/asphalt.dtb (relative to
@@ -85,6 +92,8 @@
 "embed_payload" = true
 
 ["bootimg"."image"]
+"ramdisk_compression" = "uefi-chunks"
+"ramdisk_max_bytes" = 83886080
 # Same header the SM8475 liuqin port boots with RAM-only `fastboot boot` (scripts/build-bootimg.py).
 "header_version" = 4
 "pagesize" = 4096

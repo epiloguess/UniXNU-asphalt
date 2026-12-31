@@ -1,0 +1,111 @@
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -898,6 +898,7 @@
+ #ifdef CONFIG_XNUPOST
+ 	kern_return_t result = kernel_list_tests();
+ 	result = kernel_do_post();
++	printf("[asphalt] marker: kernel_do_post returned\n");
+ 	if (result != KERN_SUCCESS) {
+ 		panic("kernel_do_post: Tests failed with result = 0x%08x", result);
+ 	}
+@@ -906,23 +907,28 @@
+ 
+ #ifdef  IOKIT
+ 	kernel_bootstrap_log("PE_lockdown_iokit");
++	printf("[asphalt] marker: before PE_lockdown_iokit\n");
+ 	PE_lockdown_iokit();
++	printf("[asphalt] marker: after PE_lockdown_iokit\n");
+ #endif
+ 	/*
+ 	 * max_cpus must be nailed down by the time PE_lockdown_iokit() finishes,
+ 	 * at the latest
+ 	 */
+ 	vm_set_restrictions(machine_info.max_cpus);
++	printf("[asphalt] marker: after vm_set_restrictions\n");
+ 
+ 
+ #if KPERF
+ 	kperf_init_early();
++	printf("[asphalt] marker: after kperf_init_early\n");
+ #endif
+ 
+ 	/*
+ 	 *	Start the user bootstrap.
+ 	 */
+ #ifdef  MACH_BSD
++	printf("[asphalt] marker: before bsd_init\n");
+ 	bsd_init();
+ #endif
+ 
+--- a/iokit/Kernel/IOStartIOKit.cpp
++++ b/iokit/Kernel/IOStartIOKit.cpp
+@@ -174,12 +174,17 @@
+ 	gRootNub->configureDefaults();
+ }
+ 
++extern "C" int printf(const char *fmt, ...);
++
+ void
+ StartIOKitMatching(void)
+ {
++	printf("[asphalt] marker: StartIOKitMatching enter\n");
+ 	SOCD_TRACE_XNU(START_IOKIT, SOCD_TRACE_MODE_NONE);
+ 	assert(gRootNub != NULL);
++	printf("[asphalt] marker: StartIOKitMatching calling startIOServiceMatching\n");
+ 	bool ok = gRootNub->startIOServiceMatching();
++	printf("[asphalt] marker: startIOServiceMatching returned %d\n", (int) ok);
+ 	if (__improbable(!ok)) {
+ 		panic("Failed to start IOService matching");
+ 	}
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -2099,15 +2099,21 @@
+ 	return true;
+ }
+ 
++extern "C" int printf(const char *fmt, ...);
++
+ bool
+ IOPlatformExpertDevice::startIOServiceMatching(void)
+ {
++	printf("[asphalt] marker: PlatformExpert startIOServiceMatching enter\n");
+ 	workLoop = IOWorkLoop::workLoop();
++	printf("[asphalt] marker: workLoop=%p\n", workLoop);
+ 	if (!workLoop) {
+ 		return false;
+ 	}
+ 
++	printf("[asphalt] marker: before registerService\n");
+ 	registerService();
++	printf("[asphalt] marker: after registerService\n");
+ 
+ 	return true;
+ }
+--- a/iokit/Kernel/IOWorkLoop.cpp
++++ b/iokit/Kernel/IOWorkLoop.cpp
+@@ -192,20 +192,25 @@
+ 	return IOWorkLoop::workLoopWithOptions(0);
+ }
+ 
++extern "C" int printf(const char *fmt, ...);
++
+ IOWorkLoop *
+ IOWorkLoop::workLoopWithOptions(IOOptionBits options)
+ {
+ 	IOWorkLoop *me = new IOWorkLoop;
++	printf("[asphalt] marker: workLoopWithOptions new=%p\n", me);
+ 
+ 	if (me && options) {
+ 		me->reserved = IOMallocType(ExpansionData);
+ 		me->reserved->options = options;
+ 	}
+ 
++	printf("[asphalt] marker: calling workLoop init\n");
+ 	if (me && !me->init()) {
+ 		me->release();
+ 		return NULL;
+ 	}
++	printf("[asphalt] marker: workLoop init done\n");
+ 
+ 	return me;
+ }

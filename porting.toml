@@ -17,3 +17,71 @@ completion = ["Host: TOML parse and dtc compile of the device tree. No device ru
 limits = ["UEFI board package (asphaltPkg) not written; firmware step is unverified", "unique_chip_id and the stock boot DTB are device-side inputs, not collected"]
 next_action = ["Derive Platforms/Lenovo/asphaltPkg from uefi-liuqin pongPkg", "First macOS-runner compile of kernel + payload"]
 evidence = []
+
+# Diagnostics: framebuffer vc-text console, entry-probe reset checkpoints and printf markers,
+# recorded on a third-party TB320FC (asphalt) in runs v22-v33. Every evidence revision is the
+# commit that adds 0005; references are public issue paijipao123/y700-macos-asphalt#2 and its
+# comments (photos and screen logs live there, no Apple binaries are committed here).
+[[area]]
+id = "diagnostics"
+status = "device-verified"
+components = []
+paths = ["patches/xnu/0005-timers-avoid-trapped-physical-timer.patch", "patches/xnu/series", "porting.toml"]
+inputs = [
+  "Lenovo Legion Y700 Gen 2 (TB320FC, asphalt, SM8475), 12+256 CN unit, ZUI 15.0.677, bootloader unlocked, Magisk 31.1 root; fastboot works and boot_a is the experiment slot",
+  "Locally rebuilt slice-0 images (WSL2 Ubuntu 24.04, pinned UniXNU f383c9fad229bee0e9b2161fd05c6eaf78bc858e framework toolchain): kernel.macho, 160 MiB payload, boot-slice0-vNN.img",
+  "UniXNU patch-xnu-entry-probe.py reset probe: --reset-delay 10 --reset-after SYMBOL --in SYMBOL --occurrence N, selected by board.toml entry_probe_* keys",
+  "Framebuffer text console (vc-text=1) on the UEFI GOP framebuffer, photographed by hand; no UART capture on this tablet",
+]
+configuration = [
+  "kernel_args: -v vc-text=1 serial=3 debug=0x14e cpus=1 kt_fixed_zones=240 -no_slto_panic disable-watchdogd=1 timebase-hz=19200000 native-source-storage=1 native-ufs-probe=13; use_contiguous_hint=0 added from v30",
+  "entry_probe_reset_after / entry_probe_reset_in / entry_probe_reset_occurrence select the probe point; commented out for free-run builds (v29 onward)",
+  "patches/xnu/series: 0001-0005 applied; the timer fix is 0005-timers-avoid-trapped-physical-timer.patch (kernel.macho sha256 224377ba2b561c54f5147a0bdec2a1eaed39b1d4d03a83e36fdfd1e3d3c8c032 for v28-v29)",
+  "diagnostic markers use printf: kprintf is compiled out under CONFIG_NO_KPRINTF_STRINGS and prints nothing",
+]
+procedure = [
+  "Build kernel, payload and boot image from the device tree; for a probe build set entry_probe_* in board.toml, for a free-run build leave them unset",
+  "fastboot flash boot_a boot-slice0-vNN.img, then fastboot reboot; only boot_a is written",
+  "Read the result: a probe hit reboots about 10 s after the probe (PSCI reset loop); a static screen means the probed function did not return. A free-run build prints XNU verbose text on the framebuffer console",
+  "Restore Android: force off with vol-down + power, enter fastboot with vol-up + power, fastboot flash boot_a magisk_patched.img, fastboot reboot, then check su -c id = uid=0(root)",
+  "Record image size, boot-slice0 sha256, kernel.macho sha256, probe parameters and the screen timeline in PROBE_RESULT_vNN.md",
+]
+findings = [
+  "The pinned framework has no --paint-halt (entry_probe_paint_halt is ignored by payload.py), so a probe hit is read as the 10 s PSCI reset loop and a miss as a static screen; no full-screen paint appears",
+  "Under Gunyah (CNTHCTL_EL2.EL1PCEN clear) the CNTP_CTL_EL0 write in _enable_virtual_timer() traps as an undefined instruction; _fiq_context_init() never returned until 0005 removed the write (v27 miss, v28 hit)",
+  "With the timer fix and no entry probe the kernel reaches kernel_bootstrap and prints full verbose text on the framebuffer console; it ended at the arm_vm_init.c:1376 ARM_PTE_HINT assertion (v29)",
+  "use_contiguous_hint=0 passes the arm_vm_init.c:1376 assertion; the next failure is PAC failure from kernel with IA key while branching to x8 (v30)",
+  "kprintf markers are invisible under CONFIG_NO_KPRINTF_STRINGS; printf markers are visible (v32): kernel_do_post, PE_lockdown_iokit, StartIOKitMatching, IOWorkLoop, registerService and vm_set_restrictions all pass, no marker after kperf_init_early",
+  "kperf_init_early() enters ml_wait_max_cpus() with max_cpus_initialized=0, sets it to 2 (MAX_CPUS_WAIT) and sleeps (v33)",
+  "printf after splsched() in thread_block_reason() hits console_io_allowed() and panics with Console I/O from interrupt-disabled context, masking the original PAC failure (v33); the PAC failure site is still on the thread_block_reason -> thread_select / thread_dispatch path",
+]
+completion = [
+  "Probe build: reboot loop starting about 10 s after the probe, or a static screen, kept with the photo timeline",
+  "Free-run build: XNU verbose text on the framebuffer console",
+  "Every experiment has an image sha256, the source revision and the restore-to-Android check (su = uid=0)",
+]
+limits = [
+  "All images are local rebuilds (kernel.macho 142,163,968 B); the maintainer logged 142,180,352 B and published no build hashes, so image bytes are not comparable, only behaviour is",
+  "Slice 0 only (kernel, GOP text console, buttons): no UFS, GPU, Wi-Fi or root",
+  "No UART/serial capture; the only log channel is the framebuffer console photographed by hand, and the panic register dump is not reliably readable",
+  "One third-party TB320FC unit; v22-v33 are a rebuilt continuation of the maintainer's probe sequence, not maintainer images",
+  "Local diagnostic patches (0006 backport of UniXNU PR #350, 0007 and 0008 printf markers) are not part of this series",
+  "The PAC failure from kernel with IA key is unresolved: the exact instruction on the scheduler path is not identified, and v33's printf markers introduced a later console panic",
+]
+next_action = [
+  "Replace the printf markers after splsched() with a log that is safe with interrupts disabled (or a memory log), then bisect the blraa x8, x17 sites in thread_block_reason -> thread_select / thread_dispatch",
+  "Check which path should initialize max_cpus_initialized before kperf_init_early(), or confirm the expected bring-up order for a single CPU",
+  "Decide separately whether use_contiguous_hint=0 belongs in board.toml kernel_args and whether 0006 should be added once PR #350 is merged",
+]
+evidence = [
+  { kind = "device", reference = "https://github.com/paijipao123/y700-macos-asphalt/issues/2", command = "fastboot flash boot_a boot-slice0-v22.img && fastboot reboot", revision = "db0ae24019d3df557b9c48b94b65dcc1d791f6c0", result = "TB320FC, ZUI 15.0.677, bootloader unlocked, Magisk 31.1: probe at _PE_init_platform (in _arm_init, occurrence 2) passed; about 10 s PSCI reset loop, green/blue/magenta signal squares; boot-slice0-v22.img 42,831,872 B, sha256 033ea601df5a36aa0de4825e0ed0186f52044fb24d1f1e19b28d4166194bdd94" },
+  { kind = "device", reference = "https://github.com/paijipao123/y700-macos-asphalt/issues/2#issuecomment-8224418418", command = "fastboot flash boot_a boot-slice0-v23.img && fastboot reboot", revision = "db0ae24019d3df557b9c48b94b65dcc1d791f6c0", result = "TB320FC, ZUI 15.0.677: probe at _cpu_timebase_init (in _arm_init, occurrence 1) passed; about 10 s reset loop back to bootloader; boot-slice0-v23.img sha256 3c58978b1124253cbec9a209f5c9139949e1bd074872914b81488e0d086e8307" },
+  { kind = "device", reference = "https://github.com/paijipao123/y700-macos-asphalt/issues/2#issuecomment-8227205885", command = "fastboot flash boot_a boot-slice0-v24.img && fastboot reboot", revision = "db0ae24019d3df557b9c48b94b65dcc1d791f6c0", result = "TB320FC, ZUI 15.0.677: probe at _PE_init_cpu (in _arm_init, occurrence 1) passed; same about 10 s reset loop; boot-slice0-v24.img sha256 c27661c5fe897a65931fae8ad47d362a2029a1498b3bec24a7bd930c660e8ceb" },
+  { kind = "device", reference = "https://github.com/paijipao123/y700-macos-asphalt/issues/2#issuecomment-8227205885", command = "fastboot flash boot_a boot-slice0-v27.img && fastboot reboot", revision = "db0ae24019d3df557b9c48b94b65dcc1d791f6c0", result = "TB320FC, ZUI 15.0.677: probe at _fiq_context_init (in _arm_init, occurrence 1) missed; static screen, no reboot after 30-40 s; boot-slice0-v27.img sha256 9d9ad0933d3fc0942f802e2e79890eb0ea3d3d60cdc89cea58cc1506af9f60ab" },
+  { kind = "device", reference = "https://github.com/paijipao123/y700-macos-asphalt/issues/2#issuecomment-8227205885", command = "fastboot flash boot_a boot-slice0-v28.img && fastboot reboot", revision = "db0ae24019d3df557b9c48b94b65dcc1d791f6c0", result = "TB320FC, ZUI 15.0.677: with 0005 applied and the v27 probe unchanged, probe at _fiq_context_init passed; device rebooted by itself (reset loop) instead of the static hang; boot-slice0-v28.img sha256 1df2eee7d35eb05cd128e1624bea16654cdb6e2a91649c84f0b1d9b899c27185, kernel.macho sha256 224377ba2b561c54f5147a0bdec2a1eaed39b1d4d03a83e36fdfd1e3d3c8c032" },
+  { kind = "device", reference = "https://github.com/paijipao123/y700-macos-asphalt/issues/2#issuecomment-8227205885", command = "fastboot flash boot_a boot-slice0-v29.img && fastboot reboot", revision = "db0ae24019d3df557b9c48b94b65dcc1d791f6c0", result = "TB320FC: free run without entry probe, 0005 applied; first full XNU verbose text on screen (Darwin Kernel Version 7.0.0, vm_page_bootstrap, zones, APFS, AppleImage4, AMFI, Sandbox, EndpointSecurity), then panic arm_vm_init.c:1376 Assertion failed ((ppte[i] & ARM_PTE_HINT) == (ptmp & ARM_PTE_HINT)); boot-slice0-v29.img sha256 6a1f18d9e19ade224b9d55a8c78079d03e87a48c7d07735ff87bfb800498d10a" },
+  { kind = "device", reference = "https://github.com/paijipao123/y700-macos-asphalt/issues/2#issuecomment-8227205885", command = "fastboot flash boot_a boot-slice0-v30.img && fastboot reboot", revision = "db0ae24019d3df557b9c48b94b65dcc1d791f6c0", result = "TB320FC: kernel_args plus use_contiguous_hint=0; the arm_vm_init.c:1376 assertion no longer appears; new panic PAC failure from kernel with IA key while branching to x8 (handle_pac_fail); boot-slice0-v30.img sha256 9473f2e72d90970c381777bee142cddba09fe9166f4acdda7ba8aee733e06480" },
+  { kind = "device", reference = "https://github.com/paijipao123/y700-macos-asphalt/issues/2#issuecomment-8227205885", command = "fastboot flash boot_a boot-slice0-v32.img && fastboot reboot", revision = "db0ae24019d3df557b9c48b94b65dcc1d791f6c0", result = "TB320FC: printf markers visible; kernel_do_post, PE_lockdown_iokit, StartIOKitMatching, IOWorkLoop, registerService and vm_set_restrictions all reach their markers; no marker after kperf_init_early; PAC failure follows, so the failure is inside kperf_init_early(); boot-slice0-v32.img sha256 14bba4bf43b71c394d56806178fa061bab1b3852a50c7e81ef5a1f83ae6dea0b" },
+  { kind = "device", reference = "https://github.com/paijipao123/y700-macos-asphalt/issues/2#issuecomment-8227205885", command = "fastboot flash boot_a boot-slice0-v33.img && fastboot reboot", revision = "db0ae24019d3df557b9c48b94b65dcc1d791f6c0", result = "TB320FC: kperf_init_early enter, wait_max enter lockd=1 init=0, wait_max locked init=0, wait_max sleeping init=2, then panic Console I/O from interrupt-disabled context (console_io_allowed, serial_console.c:179) raised by the printf markers themselves; boot-slice0-v33.img sha256 60aa46f99b16553c75e5b442c021314fa1b03ecc85757c8b30b8e78d2226357c" },
+  { kind = "device", reference = "https://github.com/paijipao123/y700-macos-asphalt/issues/2#issuecomment-8227205885", command = "fastboot flash boot_a magisk_patched.img && fastboot reboot", revision = "db0ae24019d3df557b9c48b94b65dcc1d791f6c0", result = "After every run the device was restored to the Magisk boot: ZUI 15.0.677, bootloader unlocked, verifiedbootstate=orange, Magisk 31.1, su -c id = uid=0(root); v33 is the last run and the tablet is back on Android" },
+]
